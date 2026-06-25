@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PicklePodium">
+<meta name="theme-color" content="#07090f">
+<title>The Pickle Podium</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥒</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+
+<style>
+/* ═══════════════════════════════════════════════════════════════════════════
+   BASE RESET & TOKENS
+═══════════════════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:         #07090f;
+  --surface:    #0d1117;
+  --surface2:   #111827;
+  --border:     #1e2a3a;
+  --border-hi:  #2e4060;
+  --white:      #e8f0ff;
+  --dim:        #3a4a60;
+  --muted:      #5a6a88;
+  --amber:      #f5a623;
+  --amber-dim:  #3d2400;
+  --amber-glow: rgba(245,166,35,0.35);
+  --teal:       #00d4a0;
+  --teal-dim:   #002e22;
+  --teal-glow:  rgba(0,212,160,0.35);
+  --red:        #ff4757;
+  --red-dim:    #3a0a10;
+  --green:      #39ff6a;
+  --green-glow: rgba(57,255,106,0.4);
+  --grid:       rgba(30,42,58,0.5);
+
+  --font-display: 'Orbitron', monospace;
+  --font-ui:      'Rajdhani', 'Arial', sans-serif;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  color: var(--white);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+html { background-color: #07090f; }
+
+body::before, body::after {
+  content: '';
+  position: fixed;
+  top: 0; bottom: 0;
+  width: 25%;
+  z-index: -1;
+  background-image: url('assets/ed08e5cf4_generated_image.png');
+  background-size: cover;
+  background-position: center bottom;
+}
+body::before { left: 0; }
+body::after  { right: 0; transform: scaleX(-1); }
+
+.view { display: none; width: 100vw; height: 100vh; }
+.view.active { display: flex; flex-direction: column; }
+
+#view-dashboard.active { overflow-y: auto; }
+
+.grid-bg {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: radial-gradient(circle, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   COURT SELECT (landing)
+═══════════════════════════════════════════════════════════════════════════ */
+#view-select {
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  flex-direction: column;
+  position: relative;
+}
+
+/* ── Brand lockup ─────────────────────────────────────────────────────── */
+/* Icon and heading are separate elements so Orbitron renders cleanly */
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.brand-icon {
+  font-size: 2rem;
+  line-height: 1;
+  /* Prevent emoji from inheriting Orbitron baseline */
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+}
+.brand-lockup h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 5vw, 2.4rem);
+  color: var(--teal);
+  letter-spacing: .12em;
+  text-shadow: 0 0 24px var(--teal-glow);
+  /* No margin so the flex gap does the spacing */
+  margin: 0;
+}
+
+#view-select .sub {
+  color: var(--muted);
+  font-size: 1rem;
+  letter-spacing: .15em;
+}
+
+/* ── Court grid ───────────────────────────────────────────────────────── */
+.court-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  max-width: 380px;
+  width: 100%;
+  padding: 0 20px;
+}
+
+.court-card {
+  background: var(--surface2);
+  border: 1px solid var(--border-hi);
+  border-radius: 14px;
+  padding: 20px 16px 16px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: border-color .2s, box-shadow .2s, transform .15s;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Top glow line — hidden by default, shows when live */
+.court-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--teal), transparent);
+  opacity: 0;
+  transition: opacity .3s;
+}
+
+.court-card:hover {
+  border-color: var(--teal);
+  box-shadow: 0 0 24px var(--teal-glow);
+  transform: translateY(-2px);
+}
+
+.court-card.selected {
+  border-color: var(--teal);
+  background: var(--teal-dim);
+  box-shadow: 0 0 24px var(--teal-glow);
+}
+
+/* ── Live state ─────────────────────────────────────────────────────── */
+.court-card.live {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal-dim), transparent 30%);
+}
+.court-card.live::before { opacity: 1; }
+.court-card.live .court-status {
+  color: var(--teal);
+  font-family: var(--font-display);
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-shadow: 0 0 8px var(--teal-glow);
+}
+
+/* ── Over / complete state ──────────────────────────────────────────── */
+.court-card.over {
+  border-color: rgba(90,106,136,.5);
+  opacity: .7;
+}
+.court-card.over::before {
+  background: linear-gradient(90deg, transparent, var(--muted), transparent);
+  opacity: 1;
+}
+
+.court-card .court-num {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--white);
+  line-height: 1;
+}
+.court-card .court-label {
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .2em;
+  color: var(--muted);
+}
+
+/* Status line under court number — shows score when live, "Ready" otherwise */
+.court-card .court-status {
+  font-size: .7rem;
+  letter-spacing: .1em;
+  color: var(--dim);
+  margin-top: 2px;
+  min-height: 1em;
+  transition: color .3s;
+}
+
+/* ── Role row (appears after court pick) ────────────────────────────── */
+#role-row {
+  display: none;
+  gap: 14px;
+  padding: 0 20px;
+  max-width: 380px;
+  width: 100%;
+  flex-direction: column; /* stack role buttons + switch link */
+}
+
+.role-btns {
+  display: flex;
+  gap: 14px;
+}
+
+.role-btn {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--border-hi);
+  border-radius: 12px;
+  padding: 18px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: border-color .2s, box-shadow .2s;
+  color: var(--white);
+  font-family: var(--font-ui);
+}
+.role-btn:hover { border-color: var(--teal); box-shadow: 0 0 20px var(--teal-glow); }
+.role-btn .icon  { font-size: 2rem; }
+.role-btn .label { font-size: 1.1rem; font-weight: 700; letter-spacing: .1em; }
+.role-btn .desc  { font-size: .8rem; color: var(--muted); text-align: center; }
+
+/* "Switch role" escape hatch — clears saved role so the row shows again */
+.role-switch-link {
+  background: none;
+  border: none;
+  font-family: var(--font-ui);
+  font-size: .78rem;
+  letter-spacing: .1em;
+  color: var(--dim);
+  cursor: pointer;
+  text-align: center;
+  padding: 4px 0 0;
+  transition: color .2s;
+}
+.role-switch-link:hover { color: var(--muted); }
+
+/* ── Dashboard link row ─────────────────────────────────────────────── */
+.dash-link-row {
+  max-width: 380px;
+  width: 100%;
+  padding: 0 20px;
+}
+.dash-link-btn {
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: .9rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: color .2s, border-color .2s;
+}
+.dash-link-btn:hover { color: var(--white); border-color: var(--border-hi); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DASHBOARD VIEW
+═══════════════════════════════════════════════════════════════════════════ */
+#view-dashboard {
+  padding: 1.25rem;
+  max-width: 900px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.dash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+.dash-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dash-logo {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  font-family: var(--font-display);
+}
+.dash-logo span { color: var(--teal); }
+
+.dash-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash-conn-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 99px;
+  padding: 3px 10px;
+}
+.dash-conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #E24B4A;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+.dash-conn-dot.ok { background: #1D9E75; }
+
+.dash-updated { font-size: 11px; opacity: 0.4; }
+
+.dash-back-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  letter-spacing: .08em;
+  transition: color .15s, border-color .15s;
+}
+.dash-back-btn:hover { color: var(--white); border-color: var(--border-hi); }
+
+.dash-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 1.25rem;
+}
+.dash-metric {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.dash-metric-label {
+  font-size: 11px;
+  opacity: 0.5;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.dash-metric-value {
+  font-size: 24px;
+  font-weight: 600;
+  font-family: var(--font-display);
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.dash-card {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.dash-card.dash-card-live { border-color: rgba(0,212,160,0.5); }
+.dash-card.dash-card-over { border-color: rgba(55,138,221,0.4); }
+
+.dash-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  background: rgba(255,255,255,0.04);
+}
+.dash-court-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.dash-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 99px;
+}
+.dash-pill-waiting { background: rgba(255,255,255,0.08); opacity: 0.5; }
+.dash-pill-live    { background: rgba(0,212,160,0.2);  color: #5DCAA5; }
+.dash-pill-over    { background: rgba(55,138,221,0.2); color: #85B7EB; }
+
+.dash-card-body { padding: 14px; }
+
+.dash-waiting {
+  text-align: center;
+  padding: 18px 0 8px;
+  opacity: 0.35;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-players {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.dash-player-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dash-serve-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.dash-serve-dot.visible { background: var(--teal); }
+
+.dash-player-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash-player-name.winner { color: #85B7EB; }
+
+.dash-games {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.45;
+}
+
+.dash-score {
+  font-size: 24px;
+  font-weight: 700;
+  min-width: 32px;
+  text-align: right;
+  line-height: 1;
+  font-family: var(--font-display);
+}
+.dash-score.mp     { color: var(--amber); }
+.dash-score.winner { color: #85B7EB; }
+
+.dash-mp-banner {
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(245,159,39,0.15);
+  color: var(--amber);
+  border-radius: 6px;
+  padding: 4px 8px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.dash-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  padding-top: 10px;
+}
+.dash-call {
+  font-size: 12px;
+  font-family: monospace;
+  opacity: 0.5;
+}
+.dash-event {
+  font-size: 11px;
+  opacity: 0.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+
+.dash-actions { display: flex; gap: 6px; }
+.dash-btn {
+  flex: 1;
+  font-size: 12px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.05);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.dash-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
+.dash-btn:active:not(:disabled) { transform: scale(0.97); }
+.dash-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.dash-btn.dash-btn-primary {
+  background: rgba(0,212,160,0.15);
+  border-color: rgba(0,212,160,0.4);
+  color: #5DCAA5;
+}
+.dash-btn.dash-btn-primary:hover { background: rgba(0,212,160,0.25); }
+
+@media (max-width: 480px) {
+  .dash-grid    { grid-template-columns: 1fr; }
+  .dash-summary { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   REFEREE VIEW
+═══════════════════════════════════════════════════════════════════════════ */
+#view-referee {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top, 16px) 20px env(safe-area-inset-bottom, 16px) 20px;
+  gap: 14px;
+  overflow-y: auto;
+  position: relative;
+}
+
+.ref-header { display: flex; align-items: center; gap: 10px; }
+.ref-badge {
+  font-size: .7rem; font-weight: 700; letter-spacing: .25em;
+  color: var(--teal); background: var(--teal-dim);
+  border: 1px solid var(--teal); border-radius: 4px; padding: 3px 10px;
+}
+.ref-title {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 4vw, 1.25rem);
+  color: var(--white); letter-spacing: .06em; flex: 1;
+}
+.ref-court-badge {
+  font-size: .7rem; font-weight: 700; letter-spacing: .15em;
+  color: var(--muted); background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px;
+}
+
+.h-divider { width: 100%; height: 1px; background: var(--border); flex-shrink: 0; }
+.h-divider.teal { background: rgba(0,212,160,.25); }
+
+.score-card {
+  background: var(--surface2);
+  border: 1px solid var(--border-hi);
+  border-radius: 12px;
+}
+.player-row {
+  display: flex; align-items: center;
+  padding: 12px 16px;
+  transition: background .3s;
+  position: relative;
+}
+.player-row.match-point {
+  background: rgba(245,166,35,.06);
+}
+
+.player-row.match-point::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: conic-gradient(
+    from var(--angle),        /* ← was hardcoded 0deg */
+    transparent 0deg,
+    var(--green) 60deg,
+    transparent 120deg,
+    transparent 360deg
+  );
+  animation: border-spin 2.2s linear infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 2px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+
+.pip { font-size: .7rem; width: 18px; flex-shrink: 0; transition: opacity .2s; }
+.pip.hidden { opacity: 0; }
+
+.p-name {
+  flex: 1;
+  font-size: clamp(1rem, 3.5vw, 1.1rem);
+  font-weight: 700; letter-spacing: .06em;
+  color: var(--white); transition: color .3s;
+}
+.p-name.winner { color: var(--teal); text-shadow: 0 0 10px var(--teal-glow); }
+
+.p-games { font-size: .85rem; font-family: monospace; color: var(--muted); width: 36px; text-align: right; }
+
+.p-score {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 7vw, 2.4rem); font-weight: 900;
+  width: 70px; text-align: center;
+  transition: color .3s, text-shadow .3s;
+}
+.p-score.p1 { color: var(--amber); text-shadow: 0 0 14px var(--amber-glow); }
+.p-score.p2 { color: var(--teal);  text-shadow: 0 0 14px var(--teal-glow); }
+.p-score.match-point.p1 { color: #fff; animation: pulse-amber 1.2s ease-in-out infinite; }
+.p-score.match-point.p2 { color: #fff; animation: pulse-teal  1.2s ease-in-out infinite; }
+
+/* ── Score flash animation (triggered by .flash class in RefereeView) ── */
+@keyframes score-flash {
+  0%   { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.p-score.flash {
+  animation: score-flash 200ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+/* ── Score ring — spinning conic-gradient border around the score number,
+   mirrors .match-point-card::before on the scoreboard. Ring only takes
+   visual effect when .match-point is applied; otherwise it's a plain
+   pass-through wrapper so layout is identical to the un-ringed version. */
+.score-ring {
+  position: relative;
+  display: inline-flex;
+  width: 70px;
+  border-radius: 50%;
+}
+
+.score-ring.match-point.p2-ring {
+  background: conic-gradient(
+    var(--teal) 0deg,
+    var(--teal) 60deg,
+    transparent 110deg,
+    transparent 360deg
+  );
+}
+.score-ring.match-point .p-score {
+  position: relative;
+  z-index: 1;
+  background: var(--surface2);
+  border-radius: 50%;
+  width: 100%;
+}
+
+@keyframes pulse-amber {
+  0%,100% { text-shadow: 0 0 14px var(--amber-glow); }
+  50%      { text-shadow: 0 0 32px var(--amber-glow), 0 0 60px rgba(245,166,35,.5); }
+}
+@keyframes pulse-teal {
+  0%,100% { text-shadow: 0 0 14px var(--teal-glow); }
+  50%      { text-shadow: 0 0 32px var(--teal-glow), 0 0 60px rgba(0,212,160,.5); }
+}
+
+.call-bar {
+  padding: 8px 16px;
+  font-family: monospace; font-size: .8rem; letter-spacing: .12em;
+  color: var(--muted); text-align: center;
+}
+
+.mp-banner {
+  text-align: center; font-size: .7rem; font-weight: 700; letter-spacing: .2em;
+  padding: 4px 0 2px;
+  color: var(--amber); background: rgba(245,166,35,.08);
+  border-top: 1px solid rgba(245,166,35,.2);
+  display: none;
+}
+.mp-banner.visible { display: block; }
+.mp-banner.mp-teal {
+  color: var(--teal); background: rgba(0,212,160,.08); border-top-color: rgba(0,212,160,.2);
+}
+
+.section-label { font-size: .65rem; font-weight: 700; letter-spacing: .25em; color: var(--dim); }
+
+.btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.big-btn {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 6px; min-height: 108px;
+  border-radius: 14px; border: 1px solid;
+  cursor: pointer; padding: 16px 12px;
+  transition: transform .1s, box-shadow .15s, background .15s;
+  -webkit-tap-highlight-color: transparent;
+  position: relative; overflow: hidden;
+}
+.big-btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: rgba(255,255,255,0); transition: background .1s; border-radius: inherit;
+}
+.big-btn:active::after { background: rgba(255,255,255,.08); }
+.big-btn:active { transform: scale(0.97); }
+.big-btn.disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
+.big-btn.p1 { background: var(--amber-dim); border-color: var(--amber); box-shadow: 0 0 12px var(--amber-glow); }
+.big-btn.p1:hover { background: rgba(245,166,35,.18); box-shadow: 0 0 28px var(--amber-glow); }
+.big-btn.p2 { background: var(--teal-dim);  border-color: var(--teal);  box-shadow: 0 0 12px var(--teal-glow); }
+.big-btn.p2:hover { background: rgba(0,212,160,.18); box-shadow: 0 0 28px var(--teal-glow); }
+.big-btn .btn-top  { font-size: .7rem; font-weight: 700; letter-spacing: .2em; }
+.big-btn.p1 .btn-top { color: var(--amber); }
+.big-btn.p2 .btn-top { color: var(--teal); }
+.big-btn .btn-name { font-size: clamp(1.1rem, 4vw, 1.4rem); font-weight: 700; color: var(--white); letter-spacing: .04em; }
+
+.util-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.small-btn {
+  background: var(--surface2); color: var(--muted);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 0 16px; min-height: 52px;
+  font-family: var(--font-ui); font-size: .95rem; font-weight: 600; letter-spacing: .05em;
+  cursor: pointer; transition: color .15s, border-color .15s, background .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.small-btn:hover  { color: var(--white); border-color: var(--border-hi); }
+.small-btn:active { background: var(--border); color: var(--white); }
+
+.status-bar {
+  text-align: center; font-family: monospace; font-size: .8rem;
+  letter-spacing: .1em; color: var(--muted); min-height: 20px; transition: color .3s;
+}
+.status-bar.over { color: var(--amber); font-weight: 700; }
+
+.ref-winner-banner {
+  display: none;
+  background: linear-gradient(135deg, rgba(0,212,160,.12), rgba(57,255,106,.08));
+  border: 1px solid rgba(0,212,160,.4); border-radius: 12px;
+  padding: 16px 20px; text-align: center; flex-direction: column; gap: 4px;
+}
+.ref-winner-banner.visible { display: flex; }
+.ref-winner-banner .rwb-label { font-size: .65rem; font-weight: 700; letter-spacing: .25em; color: var(--teal); }
+.ref-winner-banner .rwb-name  { font-family: var(--font-display); font-size: clamp(1.1rem,5vw,1.6rem); font-weight: 900; letter-spacing: .08em; color: #fff; text-shadow: 0 0 16px var(--teal-glow); }
+.ref-winner-banner .rwb-score { font-size: .85rem; font-weight: 600; letter-spacing: .1em; color: var(--muted); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NEW MATCH MODAL
+═══════════════════════════════════════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(7,9,15,.88); backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border-hi);
+  border-radius: 20px; padding: 32px; width: 100%; max-width: 420px;
+  display: flex; flex-direction: column; gap: 20px;
+  animation: modal-in .25s ease;
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: scale(.92) translateY(20px); }
+  to   { opacity: 1; transform: none; }
+}
+.modal h2 { font-family: var(--font-display); font-size: 1.1rem; letter-spacing: .1em; color: var(--teal); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-grid.full { grid-template-columns: 1fr; }
+.form-field { display: flex; flex-direction: column; gap: 6px; }
+.form-field label { font-size: .7rem; font-weight: 600; letter-spacing: .15em; color: var(--muted); }
+.form-field input[type="text"] {
+  background: var(--bg); color: var(--white);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 14px; font-family: var(--font-ui); font-size: 1rem;
+  width: 100%; transition: border-color .15s; min-height: 48px;
+}
+.form-field input:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 2px rgba(0,212,160,.15); }
+.form-field .number-row {
+  display: flex; align-items: center;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden; min-height: 48px;
+}
+.num-btn {
+  background: none; border: none; width: 44px; height: 48px;
+  color: var(--muted); font-size: 1.3rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: color .15s, background .15s; flex-shrink: 0;
+}
+.num-btn:hover  { color: var(--white); background: var(--surface); }
+.num-btn:active { background: var(--border); }
+.num-display { flex: 1; text-align: center; color: var(--white); font-size: 1rem; font-weight: 600; pointer-events: none; }
+.checkbox-row { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.checkbox-row input[type="checkbox"] { display: none; }
+.checkbox-box {
+  width: 24px; height: 24px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; transition: background .15s, border-color .15s; flex-shrink: 0;
+}
+.checkbox-label { color: var(--white); font-size: 1rem; }
+.modal-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.modal-btn {
+  min-height: 48px; border-radius: 10px; font-family: var(--font-ui);
+  font-size: .95rem; font-weight: 700; letter-spacing: .05em;
+  cursor: pointer; border: 1px solid; transition: background .15s, color .15s, box-shadow .15s;
+}
+.modal-btn.ok { background: var(--teal-dim); color: var(--teal); border-color: var(--teal); }
+.modal-btn.ok:hover { background: var(--teal); color: var(--bg); box-shadow: 0 0 18px var(--teal-glow); }
+.modal-btn.cancel { background: transparent; color: var(--muted); border-color: var(--border); }
+.modal-btn.cancel:hover { color: var(--white); border-color: var(--border-hi); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCOREBOARD VIEW
+═══════════════════════════════════════════════════════════════════════════ */
+#view-scoreboard { position: relative; overflow: hidden; }
+#view-scoreboard::before {
+  content: ''; position: absolute; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 60% at 25% 50%, rgba(0,212,160,.07) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 60% at 75% 50%, rgba(245,166,35,.07) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 80% at 50% 50%, rgba(57,255,106,.03) 0%, transparent 100%);
+}
+#view-scoreboard::after {
+  content: ''; position: absolute; inset: 0; z-index: 0;
+  background: repeating-linear-gradient(0deg, transparent 0px, transparent 3px, rgba(0,0,0,.08) 3px, rgba(0,0,0,.08) 4px);
+  pointer-events: none;
+}
+.sb-inner {
+  position: relative; z-index: 1;
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  padding: 20px 28px 16px; gap: 0;
+}
+.sb-header { display: flex; align-items: center; margin-bottom: 12px; }
+.sb-brand { font-family: var(--font-display); font-size: clamp(.75rem,1.5vw,.95rem); letter-spacing: .18em; color: var(--muted); }
+.sb-brand span { color: var(--teal); }
+.sb-court-tag { margin-left: 12px; font-family: monospace; font-size: clamp(.65rem,1.2vw,.8rem); letter-spacing: .15em; color: var(--dim); }
+.sb-status { margin-left: auto; font-family: monospace; font-size: clamp(.7rem,1.4vw,.9rem); letter-spacing: .12em; color: var(--muted); transition: color .3s; }
+.sb-status.winner { color: var(--green); text-shadow: 0 0 18px var(--green-glow); animation: pulse-green .8s ease-in-out infinite; }
+@keyframes pulse-green { 0%,100% { opacity: 1; } 50% { opacity: .7; } }
+.sb-sep { height: 1px; background: rgba(0,212,160,.2); margin-bottom: 16px; }
+.sb-cols { flex: 1; display: grid; grid-template-columns: 1fr 64px 1fr; gap: 0; min-height: 0; }
+.sb-card {
+  display: flex; flex-direction: column; padding: 20px 24px;
+  border-radius: 16px; border: 1px solid rgba(255,255,255,.07);
+  background: rgba(10,18,32,.82); transition: background .4s, border-color .4s;
+  position: relative;
+}
+.sb-card.winner-card { background: rgba(20,40,8,.85); border-color: rgba(57,255,106,.5); box-shadow: 0 0 40px rgba(57,255,106,.15); }
+.sb-card.match-point-card { border-color: rgba(245,166,35,.35); }
+.sb-card.match-point-card::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 0deg,
+    var(--amber) 60deg,
+    transparent 120deg,
+    transparent 360deg
+  );
+  animation: border-spin 2.2s linear infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 2px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Teal variant for player 2 — add this class alongside match-point-card on p2's card */
+.sb-card.match-point-card.mp-teal::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    var(--teal) 8%,
+    transparent 22%
+  );
+}
+
+.sb-name { font-family: var(--font-display); font-size: clamp(1rem,3vw,1.6rem); font-weight: 700; letter-spacing: .1em; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .3s, text-shadow .3s; }
+.sb-name.winner-name { color: var(--green); text-shadow: 0 0 20px var(--green-glow); }
+.sb-score {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: clamp(4rem,18vw,11rem); font-weight: 900;
+  color: var(--green); text-shadow: 0 0 30px var(--green-glow);
+  transition: color .3s, text-shadow .3s; line-height: 1;
+}
+.sb-score.match-point { animation: big-pulse 1s ease-in-out infinite; }
+@keyframes big-pulse {
+  0%,100% { text-shadow: 0 0 30px var(--green-glow); transform: scale(1); }
+  50%      { text-shadow: 0 0 60px var(--green-glow), 0 0 100px rgba(57,255,106,.3); transform: scale(1.03); }
+}
+.sb-score.winner-score { color: var(--green); text-shadow: 0 0 60px var(--green-glow), 0 0 100px rgba(57,255,106,.25); }
+.sb-bottom { display: flex; align-items: center; height: 28px; gap: 8px; }
+.sb-games  { font-family: monospace; font-size: clamp(.75rem,1.5vw,1rem); color: var(--muted); }
+.sb-serve  { margin-left: auto; font-size: clamp(.65rem,1.2vw,.85rem); font-weight: 700; letter-spacing: .15em; color: var(--green); text-shadow: 0 0 12px var(--green-glow); display: none; }
+.sb-serve.visible { display: block; animation: blink 2s step-start infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+.sb-mp-badge {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+  font-size: clamp(.55rem,1vw,.7rem); font-weight: 700; letter-spacing: .2em;
+  color: var(--amber); background: rgba(245,166,35,.12);
+  border: 1px solid rgba(245,166,35,.3); border-radius: 4px;
+  padding: 3px 10px; display: none; white-space: nowrap;
+}
+.sb-mp-badge.visible { display: block; }
+.sb-divider { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; position: relative; }
+.sb-divider::before {
+  content: ''; position: absolute; top: 20px; bottom: 20px; left: 50%; width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.08), transparent);
+}
+.sb-vs { font-family: var(--font-display); font-size: clamp(.8rem,2vw,1.1rem); letter-spacing: .18em; color: var(--muted); position: relative; z-index: 1; }
+.sb-server-num { font-family: monospace; font-size: clamp(.65rem,1.2vw,.85rem); color: var(--teal); text-shadow: 0 0 8px var(--teal-glow); position: relative; z-index: 1; display: none; }
+.sb-server-num.visible { display: block; }
+.sb-footer { display: flex; align-items: center; margin-top: 12px; }
+.sb-event  { font-family: monospace; font-size: clamp(.65rem,1.2vw,.82rem); color: var(--muted); letter-spacing: .05em; }
+.sb-live   { margin-left: auto; font-size: clamp(.6rem,1.1vw,.75rem); font-weight: 700; letter-spacing: .2em; color: rgba(57,255,106,.4); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   WINNER OVERLAY
+═══════════════════════════════════════════════════════════════════════════ */
+.winner-overlay {
+  position: absolute; inset: 0; z-index: 50;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(7,9,15,.72); backdrop-filter: blur(6px);
+}
+.winner-overlay.visible { display: flex; }
+.winner-burst {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 55% 55% at 50% 50%, rgba(57,255,106,0.18) 0%, transparent 70%);
+  animation: burst-pulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes burst-pulse { from { opacity: .6; transform: scale(.95); } to { opacity: 1; transform: scale(1.05); } }
+.winner-content { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; animation: winner-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes winner-in { from { opacity: 0; transform: scale(.6) translateY(30px); } to { opacity: 1; transform: none; } }
+.winner-label { font-family: var(--font-display); font-size: clamp(.9rem,3vw,1.4rem); letter-spacing: .35em; color: var(--green); text-shadow: 0 0 20px var(--green-glow); opacity: .75; }
+.winner-name  { font-family: var(--font-display); font-size: clamp(2.5rem,10vw,6rem); font-weight: 900; letter-spacing: .08em; color: #fff; text-shadow: 0 0 30px var(--green-glow), 0 0 80px rgba(57,255,106,.25); text-align: center; line-height: 1; }
+.winner-score-line { font-family: var(--font-display); font-size: clamp(1.2rem,4vw,2.5rem); font-weight: 700; letter-spacing: .12em; color: var(--green); text-shadow: 0 0 18px var(--green-glow); opacity: .85; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHARED CHROME
+═══════════════════════════════════════════════════════════════════════════ */
+.conn-dot {
+  position: fixed; bottom: 12px; right: 12px; z-index: 200;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 8px var(--red);
+  transition: background .4s, box-shadow .4s;
+}
+.conn-dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green-glow); }
+
+.toast {
+  position: fixed; bottom: 28px; left: 50%; z-index: 300;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--surface2); border: 1px solid var(--border-hi);
+  border-radius: 10px; padding: 10px 20px;
+  font-size: .85rem; letter-spacing: .06em; color: var(--muted);
+  transition: transform .3s ease, opacity .3s;
+  opacity: 0; pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-spin {
+  from { --angle: 0deg; }
+  to   { --angle: 360deg; }
+}
+
+.electric-border {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+  contain: layout style;
+  transition: opacity .25s ease;
+  --ec-color: var(--amber);
+  --ec-glow:  var(--amber-glow);
+}
+
+.electric-border.mp-teal { --ec-color: var(--teal); --ec-glow: var(--teal-glow); }
+
+.match-point-card .electric-border,
+.match-point   .electric-border { opacity: 1; }
+
+.eb-glow {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--ec-color);
+  box-shadow:
+    0 0 28px 6px var(--ec-glow),
+    0 0 50px 10px var(--ec-glow),
+    inset 0 0 20px 2px var(--ec-glow);
+  opacity: .75;
+  animation: eb-flicker 1.8s linear infinite;
+  will-change: opacity;
+}
+
+.eb-sharp {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  border: 3px solid var(--ec-color);
+  filter: url(#electric-displace) drop-shadow(0 0 8px var(--ec-color));
+  opacity: .9;
+  will-change: opacity;
+}
+
+@keyframes eb-flicker {
+  0%, 100% { opacity: .55; }
+  40%      { opacity: .85; }
+  60%      { opacity: .5; }
+  80%      { opacity: .9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eb-glow { animation: none; opacity: .7; }
+}
+
+
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="conn-dot" id="conn-dot"></div>
+<div class="toast" id="toast"></div>
+
+<!-- ════════════════════════════════════════════════════════
+     COURT SELECT (landing)
+════════════════════════════════════════════════════════ -->
+<div class="view active" id="view-select">
+
+  <!-- Brand lockup: icon and heading are separate so Orbitron renders cleanly -->
+  <div class="brand-lockup">
+    <span class="brand-icon" aria-hidden="true">🥒</span>
+    <h1>THE PICKLE PODIUM</h1>
+  </div>
+
+  <p class="sub">SELECT COURT</p>
+
+  <div class="court-grid">
+    <div class="court-card" id="court-card-1">
+      <span class="court-num">1</span>
+      <span class="court-label">COURT 1</span>
+      <span class="court-status" aria-live="polite">Ready</span>
+    </div>
+    <div class="court-card" id="court-card-2">
+      <span class="court-num">2</span>
+      <span class="court-label">COURT 2</span>
+      <span class="court-status" aria-live="polite">Ready</span>
+    </div>
+    <div class="court-card" id="court-card-3">
+      <span class="court-num">3</span>
+      <span class="court-label">COURT 3</span>
+      <span class="court-status" aria-live="polite">Ready</span>
+    </div>
+    <div class="court-card" id="court-card-4">
+      <span class="court-num">4</span>
+      <span class="court-label">COURT 4</span>
+      <span class="court-status" aria-live="polite">Ready</span>
+    </div>
+  </div>
+
+  <!-- Role row: shown after court is picked (or skipped if role is saved) -->
+  <div id="role-row">
+    <div class="role-btns">
+      <button class="role-btn" id="role-referee">
+        <span class="icon">🎯</span>
+        <span class="label">REFEREE</span>
+        <span class="desc">Award points &amp; manage match</span>
+      </button>
+      <button class="role-btn" id="role-scoreboard">
+        <span class="icon">📺</span>
+        <span class="label">SCOREBOARD</span>
+        <span class="desc">Live display for TV / screen</span>
+      </button>
+    </div>
+    <!-- Lets returning users override their saved role -->
+    <button class="role-switch-link" id="role-switch">Switch role</button>
+  </div>
+
+  <div class="dash-link-row">
+    <button class="dash-link-btn" id="btn-dashboard">
+      ⊞ Head Referee Dashboard — all courts
+    </button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     DASHBOARD VIEW
+════════════════════════════════════════════════════════ -->
+<div class="view" id="view-dashboard">
+
+  <div class="dash-header">
+    <div class="dash-header-left">
+      <span class="dash-logo">Pickle<span>Podium</span></span>
+      <div class="dash-conn-badge">
+        <span class="dash-conn-dot" id="dash-conn-dot"></span>
+        <span id="dash-conn-label">connecting…</span>
+      </div>
+    </div>
+    <div class="dash-header-right">
+      <span class="dash-updated" id="dash-updated">—</span>
+      <button class="dash-back-btn" id="btn-dash-back">← Courts</button>
+    </div>
+  </div>
+
+  <div class="dash-summary">
+    <div class="dash-metric">
+      <div class="dash-metric-label">Active courts</div>
+      <div class="dash-metric-value" id="dash-m-active">—</div>
+    </div>
+    <div class="dash-metric">
+      <div class="dash-metric-label">Matches today</div>
+      <div class="dash-metric-value" id="dash-m-total">—</div>
+    </div>
+    <div class="dash-metric">
+      <div class="dash-metric-label">Match points</div>
+      <div class="dash-metric-value" id="dash-m-mp">—</div>
+    </div>
+  </div>
+
+  <div class="dash-grid" id="dash-grid"></div>
+
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     REFEREE VIEW
+════════════════════════════════════════════════════════ -->
+<div class="view" id="view-referee">
+
+  <div class="ref-header">
+    <span class="ref-badge">REFEREE</span>
+    <span class="ref-title" id="ref-title">Pickle Podium</span>
+    <span class="ref-court-badge" id="ref-court-badge">COURT 1</span>
+    <button class="small-btn" style="width:auto;padding:0 12px;min-height:34px;font-size:.75rem;" id="btn-back-to-select">⇄</button>
+  </div>
+
+  <div class="h-divider"></div>
+
+  <div class="score-card">
+    <div class="player-row" id="ref-row-0">
+      <div class="electric-border">
+        <div class="eb-glow"></div>
+        <div class="eb-sharp"></div>
+      </div>
+      <span class="pip" id="ref-pip-0">◆</span>
+      <span class="p-name" id="ref-name-0">Team 1</span>
+      <span class="p-games" id="ref-games-0"></span>
+      <span class="score-ring" id="ref-ring-0">
+        <span class="p-score p1" id="ref-score-0">0</span>
+      </span>
+    </div>
+    <div class="h-divider"></div>
+    <div class="player-row" id="ref-row-1">
+      <div class="electric-border mp-teal">
+        <div class="eb-glow"></div>
+        <div class="eb-sharp"></div>
+      </div>
+      <span class="pip" id="ref-pip-1">◆</span>
+      <span class="p-name" id="ref-name-1">Team 2</span>
+      <span class="p-games" id="ref-games-1"></span>
+      <span class="score-ring p2-ring" id="ref-ring-1">
+        <span class="p-score p2" id="ref-score-1">0</span>
+      </span>
+    </div>
+    <div class="call-bar" id="ref-call">CALL · 0 – 0</div>
+    <div class="mp-banner" id="ref-mp-banner">⚡ MATCH POINT</div>
+  </div>
+
+  <div class="ref-winner-banner" id="ref-winner-banner">
+    <span class="rwb-label">🏆 MATCH WINNER</span>
+    <span class="rwb-name" id="rwb-name"></span>
+    <span class="rwb-score" id="rwb-score"></span>
+  </div>
+
+  <div class="section-label">AWARD POINT</div>
+
+  <div class="btn-grid">
+    <div class="big-btn p1" id="btn-p1">
+      <span class="btn-top" id="btn-top-0">+ POINT</span>
+      <span class="btn-name" id="btn-name-0">Team 1</span>
+    </div>
+    <div class="big-btn p2" id="btn-p2">
+      <span class="btn-top" id="btn-top-1">+ POINT</span>
+      <span class="btn-name" id="btn-name-1">Team 2</span>
+    </div>
+  </div>
+
+  <div class="h-divider"></div>
+
+  <div class="util-row">
+    <button class="small-btn" id="btn-undo">↩ Undo</button>
+    <button class="small-btn" id="btn-new-match">＋ New Match</button>
+  </div>
+
+  <div class="status-bar" id="ref-status"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCOREBOARD VIEW
+════════════════════════════════════════════════════════ -->
+<div class="view" id="view-scoreboard">
+  <div class="sb-inner">
+    <div class="sb-header">
+      <button
+        id="sb-back-btn"
+        style="background:none;border:none;color:var(--dim);font-family:var(--font-ui);font-size:.75rem;font-weight:600;letter-spacing:.1em;cursor:pointer;padding:0 10px 0 0;flex-shrink:0;"
+      >⇄</button>
+      <div class="sb-brand">✦ THE <span>PICKLE</span> PODIUM</div>
+      <div class="sb-court-tag" id="sb-court-tag">COURT 1</div>
+      <div class="sb-status" id="sb-status">CONNECTING...</div>
+    </div>
+    <div class="sb-sep"></div>
+
+    <div class="sb-cols">
+      <div class="sb-card" id="sb-card-0">
+        <div class="electric-border">
+          <div class="eb-glow"></div>
+          <div class="eb-sharp"></div>
+        </div>
+        <div class="sb-name" id="sb-name-0">TEAM 1</div>
+        <div class="sb-score" id="sb-score-0">0</div>
+        <div class="sb-bottom">
+          <span class="sb-games" id="sb-games-0"></span>
+          <span class="sb-serve" id="sb-serve-0">▶ SERVING</span>
+        </div>
+        <div class="sb-mp-badge" id="sb-mp-0">⚡ MATCH POINT</div>
+      </div>
+
+      <div class="sb-divider">
+        <div class="sb-vs" id="sb-vs">VS</div>
+        <div class="sb-server-num" id="sb-server-num"></div>
+      </div>
+
+      <div class="sb-card" id="sb-card-1">
+        <div class="electric-border mp-teal">
+          <div class="eb-glow"></div>
+          <div class="eb-sharp"></div>
+        </div>
+        <div class="sb-name" id="sb-name-1">TEAM 2</div>
+        <div class="sb-score" id="sb-score-1">0</div>
+        <div class="sb-bottom">
+          <span class="sb-games" id="sb-games-1"></span>
+          <span class="sb-serve" id="sb-serve-1">▶ SERVING</span>
+        </div>
+        <div class="sb-mp-badge" id="sb-mp-1">⚡ MATCH POINT</div>
+      </div>
+    </div>
+
+    <div class="sb-sep" style="margin-top:12px;margin-bottom:8px;"></div>
+    <div class="sb-footer">
+      <div class="sb-event" id="sb-event"></div>
+      <div class="sb-live">⚡ LIVE SCORING</div>
+    </div>
+  </div>
+
+  <div class="winner-overlay" id="winner-overlay">
+    <div class="winner-burst"></div>
+    <div class="winner-content">
+      <div class="winner-label">WINNER</div>
+      <div class="winner-name" id="winner-overlay-name"></div>
+      <div class="winner-score-line" id="winner-overlay-score"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     NEW MATCH MODAL
+════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2>NEW MATCH</h2>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>TEAM 1</label>
+        <input type="text" id="m-p1" value="Team 1" placeholder="Team 1">
+      </div>
+      <div class="form-field">
+        <label>TEAM 2</label>
+        <input type="text" id="m-p2" value="Team 2" placeholder="Team 2">
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>POINTS TO WIN</label>
+        <div class="number-row">
+          <button class="num-btn" id="m-pts-dec">−</button>
+          <span class="num-display" id="m-pts-val">11</span>
+          <button class="num-btn" id="m-pts-inc">+</button>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>WIN BY</label>
+        <div class="number-row">
+          <button class="num-btn" id="m-winby-dec">−</button>
+          <span class="num-display" id="m-winby-val">2</span>
+          <button class="num-btn" id="m-winby-inc">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>BEST OF</label>
+        <div class="number-row">
+          <button class="num-btn" id="m-bestof-dec">−</button>
+          <span class="num-display" id="m-bestof-val">1</span>
+          <button class="num-btn" id="m-bestof-inc">+</button>
+        </div>
+      </div>
+      <div class="form-field" style="justify-content:flex-end;">
+        <label>FORMAT</label>
+        <label class="checkbox-row" style="min-height:48px;">
+          <input type="checkbox" id="m-doubles">
+          <span class="checkbox-box" id="m-doubles-box"></span>
+          <span class="checkbox-label">Doubles</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-buttons">
+      <button class="modal-btn cancel" id="modal-cancel">Cancel</button>
+      <button class="modal-btn ok" id="modal-submit">Start Match</button>
+    </div>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="electric-displace" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04 0.06"
+        numOctaves="2" seed="8" result="noise">
+        <animate attributeName="seed"
+          values="8;14;3;8" dur="4s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="noise"
+        scale="10" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
